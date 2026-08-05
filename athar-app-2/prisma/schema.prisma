@@ -1,0 +1,1107 @@
+// ATHAR PLATFORM — Prisma Schema
+// يطبّق ATHAR_DOMAIN_MODEL.md v2 + ATHAR_LOGICAL_DESIGN.md
+// ملاحظة: هذا المخطط هو مصدر الحقيقة الآن لمرحلة التنفيذ.
+// سياسات RLS (العزل بين المدارس) تُطبَّق كـ SQL تكميلي بعد أول migration — راجع README.md
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== ENUMS ====================
+
+// SchoolSubscriptionStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: trial, active, suspended, ended
+// GenderCategory: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: boys, girls, mixed
+// UserStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: invited, active, suspended, revoked
+// LanguagePref: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: ar, en
+// RoleScope: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: platform, school
+// MembershipStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: active, suspended, revoked
+// FrameworkVersionStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: draft, published, archived
+// IndicatorStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: active, retired
+// CycleStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: draft, self_eval_in_progress, external_review, results_approved, planning, execution_in_progress, completed, archived
+// PerformanceLevel: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: taheya, intilaq, taqaddum, tamayyuz
+// ObservationType: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: strength, weakness, recommendation
+// PriorityLevel: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: low, medium, high
+// GapSeverity: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: low, medium, high
+// GapStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: open, closed
+// PlanStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: draft, under_review, approved, in_execution, completed, archived
+// GoalStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: not_started, in_progress, achieved, at_risk
+// KpiStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: active, achieved, at_risk
+// ActionStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: not_started, in_progress, at_risk, completed, cancelled
+// TaskStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: not_started, in_progress, completed, cancelled
+// TeamStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: active, inactive
+// TeamRole: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: leader, member
+// DecisionStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: proposed, approved, implemented
+// EvidenceStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: submitted, under_review, accepted, rejected
+// RiskLevel: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: low, medium, high
+// RiskStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: identified, materialized, mitigating, closed
+// ApprovalStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: pending, approved, rejected, revision_requested
+// TemplateStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: draft, approved, archived
+// ContentStatus: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: under_review, published
+// AuditAction: نص عادي بدل enum (SQLite لا يدعم enum) — القيم المسموحة: create, update, delete, approve, reject
+
+model PlatformSettings {
+  id           String   @id @default(uuid())
+  platformName String   @default("ATHAR") @map("platform_name")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_settings")
+}
+
+model School {
+  id                 String                   @id @default(uuid())
+  name               String
+  officialCode       String?                  @unique @map("official_code")
+  stageLevels        String                   @map("stage_levels") // JSON نصي بديلاً عن المصفوفة (SQLite لا يدعم المصفوفات)
+  genderCategory     String           @map("gender_category")
+  region             String?
+  educationAdministration String? @map("education_administration")
+  educationOffice    String?          @map("education_office")
+  city               String?
+  address            String?
+  foundingDate       DateTime?        @map("founding_date")
+  principalName      String?          @map("principal_name")
+  principalEmail     String?          @map("principal_email")
+  principalPhone     String?          @map("principal_phone")
+  logoUrl            String?                  @map("logo_url")
+  contactPhone       String?                  @map("contact_phone")
+  contactEmail       String?                  @map("contact_email")
+  subscriptionStatus String @default("trial") @map("subscription_status")
+  subscriptionPlan   String                   @default("trial") @map("subscription_plan")
+  subscriptionExpiresAt DateTime?             @map("subscription_expires_at")
+  joinedAt           DateTime                 @default(now()) @map("joined_at")
+  createdAt          DateTime                 @default(now()) @map("created_at")
+  updatedAt          DateTime                 @updatedAt @map("updated_at")
+
+  memberships       SchoolMembership[]
+  cycles             Cycle[]
+  teams              Team[]
+  selfEvalResults    SelfEvaluationResult[]
+  externalReports     ExternalEvaluationReport[]
+  externalResults    ExternalEvaluationResult[]
+  observations       Observation[]
+  gaps               Gap[]
+  plans              ImprovementPlan[]
+  goals              Goal[]
+  kpis               Kpi[]
+  actions            Action[]
+  tasks              Task[]
+  meetings           Meeting[]
+  decisions          Decision[]
+  evidences          Evidence[]
+  progressUpdates    ProgressUpdate[]
+  risks              Risk[]
+  comprehensiveReports ComprehensiveReport[]
+  bestPractices      BestPractice[]
+  successStories     SuccessStory[]
+  realityAnalyses    RealityAnalysis[]
+  improvementPriorities ImprovementPriority[]
+  operationalPlans   OperationalPlan[]
+  keyIssues          KeyIssue[]
+  operationalGoals   OperationalGoal[]
+  operationalKpis    OperationalKpi[]
+  initiatives        Initiative[]
+  invitations        SchoolInvitation[]
+  importBatches      ImportBatch[]
+  importBatchEntries ImportBatchEntry[]
+
+  @@map("schools")
+}
+
+model User {
+  id                String        @id @default(uuid())
+  fullName          String        @map("full_name")
+  email             String        @unique
+  passwordHash      String        @map("password_hash")
+  phone             String?
+  avatarUrl         String?       @map("avatar_url")
+  status            String    @default("invited")
+  preferredLanguage String  @default("ar") @map("preferred_language")
+  lastLoginAt       DateTime?     @map("last_login_at")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  memberships        SchoolMembership[]
+  teamMemberships     TeamMembership[]
+  evaluatedResults    SelfEvaluationResult[]
+  approvedPlans       ImprovementPlan[]        @relation("PlanApprover")
+  assignedTasks        Task[]                   @relation("TaskAssignee")
+  uploadedEvidence     Evidence[]               @relation("EvidenceUploader")
+  progressUpdates      ProgressUpdate[]         @relation("ProgressUpdater")
+  ownedRisks           Risk[]                   @relation("RiskOwner")
+  responsibleDecisions Decision[]               @relation("DecisionResponsible")
+  performedAudits      AuditLog[]               @relation("AuditPerformer")
+  approvals            ApprovalRecord[]         @relation("Approver")
+  generatedReports     ComprehensiveReport[]    @relation("ReportGenerator")
+  notifications        Notification[]
+
+  @@map("users")
+}
+
+model Role {
+  id              String     @id @default(uuid())
+  name            String
+  description     String?
+  scope           String
+  isSystemDefault Boolean    @default(false) @map("is_system_default")
+  createdAt       DateTime   @default(now()) @map("created_at")
+
+  permissions   RolePermission[]
+  memberships   SchoolMembership[]
+  invitations   SchoolInvitation[]
+
+  @@unique([name, scope])
+  @@map("roles")
+}
+
+model Permission {
+  id     String @id @default(uuid())
+  name   String @unique
+  module String
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @map("role_id")
+  permissionId String @map("permission_id")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model SchoolMembership {
+  id       String            @id @default(uuid())
+  userId   String            @map("user_id")
+  schoolId String            @map("school_id")
+  roleId   String            @map("role_id")
+  status   String  @default("active")
+  joinedAt DateTime          @default(now()) @map("joined_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id])
+
+  @@unique([userId, schoolId, roleId])
+  @@map("school_memberships")
+}
+
+
+/// دعوة عضو جديد بالبريد الإلكتروني — تُقبَل من المستخدم صاحب البريد
+/// إن كان له حساب قائم، أو تُنشئ حسابًا تلقائيًا (كنمط onboarding المدرسة) إن لم يوجد
+model SchoolInvitation {
+  id         String    @id @default(uuid())
+  schoolId   String    @map("school_id")
+  email      String
+  roleId     String    @map("role_id")
+  invitedBy  String?   @map("invited_by")
+  acceptedAt DateTime? @map("accepted_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id])
+
+  @@unique([schoolId, email])
+  @@map("school_invitations")
+}
+
+// ==================== B. الإطار المرجعي ====================
+
+model FrameworkVersion {
+  id               String                 @id @default(uuid())
+  versionLabel     String                 @map("version_label")
+  issuingAuthority String?                @map("issuing_authority")
+  effectiveDate    DateTime?              @map("effective_date")
+  status           String @default("draft")
+  description      String?
+  createdAt        DateTime               @default(now()) @map("created_at")
+  updatedAt        DateTime               @updatedAt @map("updated_at")
+
+  domains Domain[]
+  cycles  Cycle[]
+
+  @@map("framework_versions")
+}
+
+model Domain {
+  id                 String @id @default(uuid())
+  frameworkVersionId String @map("framework_version_id")
+  name               String
+  code               String
+  displayOrder       Int    @default(0) @map("display_order")
+
+  frameworkVersion FrameworkVersion @relation(fields: [frameworkVersionId], references: [id], onDelete: Cascade)
+  standards         Standard[]
+  guidelineLinks    GuidelineLink[]
+  gapThresholdRules GapThresholdRule[]
+
+  @@unique([frameworkVersionId, code])
+  @@map("domains")
+}
+
+model Standard {
+  id            String @id @default(uuid())
+  domainId      String @map("domain_id")
+  name          String
+  code          String
+  displayOrder  Int    @default(0) @map("display_order")
+
+  domain         Domain          @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  indicators     Indicator[]
+  guidelineLinks GuidelineLink[]
+
+  @@unique([domainId, code])
+  @@map("standards")
+}
+
+model Indicator {
+  id                   String           @id @default(uuid())
+  standardId           String           @map("standard_id")
+  name                 String
+  stableReferenceCode  String           @map("stable_reference_code")
+  description          String?
+  weight               Float?
+  status               String  @default("active")
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
+
+  standard              Standard                   @relation(fields: [standardId], references: [id], onDelete: Cascade)
+  nafasBenchmarks       NafasBenchmark[]
+  selfEvalResults        SelfEvaluationResult[]
+  externalResults        ExternalEvaluationResult[]
+  gaps                   Gap[]
+  goalLinks               GoalIndicator[]
+  bestPracticeLinks       BestPracticeIndicator[]
+  successStoryLinks       SuccessStoryIndicator[]
+  evidenceLibraryLinks    EvidenceLibraryItemIndicator[]
+  guidelineLinks          GuidelineLink[]
+  importBatchEntries      ImportBatchEntry[]
+
+  @@index([stableReferenceCode])
+  @@map("indicators")
+}
+
+model NafasBenchmark {
+  id             String   @id @default(uuid())
+  indicatorId    String   @map("indicator_id")
+  benchmarkValue Float  @map("benchmark_value")
+  referenceYear  Int      @map("reference_year")
+  dataSource     String?  @map("data_source")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  indicator Indicator @relation(fields: [indicatorId], references: [id], onDelete: Cascade)
+
+  @@map("nafas_benchmarks")
+}
+
+
+/// مصدر تقييم مرجعي مفتوح — جدول بيانات وليس enum، حتى يمكن للمشرف العام
+/// إضافة مصادر مستقبلية (نافس، اختبارات وطنية أخرى، تقارير قادمة) دون تعديل الكود.
+model AssessmentSource {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  gaps Gap[]
+  importBatches ImportBatch[]
+
+  @@map("assessment_sources")
+}
+
+/// قاعدة عمل (Business Rule) لتحديد عتبة اعتبار المؤشر "فجوة" — قابلة للتعديل
+/// من لوحة الإعدادات دون لمس الكود، وقد تختلف حسب المرحلة/الجنس/المجال.
+/// المطابقة الأكثر تحديدًا تفوز؛ القاعدة العامة (كل الحقول فارغة) هي الافتراضي.
+model GapThresholdRule {
+  id                 String    @id @default(uuid())
+  label              String
+  thresholdPercentage Float    @map("threshold_percentage")
+  stageLevel         String?   @map("stage_level")
+  genderCategory     String?   @map("gender_category")
+  domainId           String?   @map("domain_id")
+  isActive           Boolean   @default(true) @map("is_active")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  domain Domain? @relation(fields: [domainId], references: [id])
+
+  @@map("gap_threshold_rules")
+}
+
+// ==================== C. دورة التحسين ====================
+
+model Cycle {
+  id                 String      @id @default(uuid())
+  schoolId           String      @map("school_id")
+  frameworkVersionId String      @map("framework_version_id")
+  name               String
+  startDate          DateTime    @map("start_date")
+  plannedEndDate     DateTime?   @map("planned_end_date")
+  status             String @default("draft")
+  finalizedAt        DateTime?   @map("finalized_at")
+  createdAt          DateTime    @default(now()) @map("created_at")
+  updatedAt          DateTime    @updatedAt @map("updated_at")
+
+  school           School                     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  frameworkVersion FrameworkVersion           @relation(fields: [frameworkVersionId], references: [id])
+  selfEvalResults   SelfEvaluationResult[]
+  externalReports   ExternalEvaluationReport[]
+  gaps              Gap[]
+  plan              ImprovementPlan?
+  comprehensiveReports ComprehensiveReport[]
+  importBatches ImportBatch[]
+  realityAnalyses RealityAnalysis[]
+  operationalPlans OperationalPlan[]
+
+  @@map("cycles")
+}
+
+model SelfEvaluationResult {
+  id                String             @id @default(uuid())
+  cycleId           String             @map("cycle_id")
+  schoolId          String             @map("school_id")
+  indicatorId       String             @map("indicator_id")
+  score             Float
+  performanceLevel  String?  @map("performance_level")
+  evaluatorNotes    String?            @map("evaluator_notes")
+  evaluatedBy       String?            @map("evaluated_by")
+  evaluatedAt       DateTime           @default(now()) @map("evaluated_at")
+
+  cycle     Cycle     @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  school    School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  indicator Indicator @relation(fields: [indicatorId], references: [id])
+  evaluator User?     @relation(fields: [evaluatedBy], references: [id])
+
+  @@unique([cycleId, indicatorId])
+  @@map("self_evaluation_results")
+}
+
+model Template {
+  id            String         @id @default(uuid())
+  name          String
+  type          String
+  versionLabel  String         @map("version_label")
+  status        String @default("draft")
+  structureUrl  String?        @map("structure_url")
+  effectiveDate DateTime?      @map("effective_date")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  externalReports      ExternalEvaluationReport[]
+  comprehensiveReports ComprehensiveReport[]
+
+  @@map("templates")
+}
+
+model ExternalEvaluationReport {
+  id                       String    @id @default(uuid())
+  cycleId                  String    @map("cycle_id")
+  schoolId                 String    @map("school_id")
+  evaluatingBody           String?   @map("evaluating_body")
+  templateId               String?   @map("template_id")
+  visitDate                DateTime? @map("visit_date")
+  officialReferenceNumber  String?   @map("official_reference_number")
+  originalFileUrl          String?   @map("original_file_url")
+  importedAt               DateTime  @default(now()) @map("imported_at")
+
+  cycle    Cycle     @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  school   School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  template Template? @relation(fields: [templateId], references: [id])
+  results  ExternalEvaluationResult[]
+
+  @@map("external_evaluation_reports")
+}
+
+model ExternalEvaluationResult {
+  id               String            @id @default(uuid())
+  reportId         String            @map("report_id")
+  schoolId         String            @map("school_id")
+  indicatorId      String            @map("indicator_id")
+  score            Float
+  performanceLevel String? @map("performance_level")
+
+  report       ExternalEvaluationReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  school       School                   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  indicator    Indicator                @relation(fields: [indicatorId], references: [id])
+  observations Observation[]
+
+  @@unique([reportId, indicatorId])
+  @@map("external_evaluation_results")
+}
+
+model Observation {
+  id               String          @id @default(uuid())
+  externalResultId String          @map("external_result_id")
+  schoolId         String          @map("school_id")
+  type             String
+  note             String
+  priority         String?
+  createdAt        DateTime        @default(now()) @map("created_at")
+
+  externalResult ExternalEvaluationResult @relation(fields: [externalResultId], references: [id], onDelete: Cascade)
+  school         School                    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@map("observations")
+}
+
+model Gap {
+  id            String     @id @default(uuid())
+  cycleId       String     @map("cycle_id")
+  schoolId      String     @map("school_id")
+  indicatorId   String     @map("indicator_id")
+  sourceId      String   @map("source_id")
+  currentValue  Float    @map("current_value")
+  targetValue   Float    @map("target_value")
+  severity      String
+  status        String  @default("discovered")
+  createdAt     DateTime   @default(now()) @map("created_at")
+
+  cycle     Cycle     @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  school    School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  indicator Indicator @relation(fields: [indicatorId], references: [id])
+  assessmentSource AssessmentSource @relation(fields: [sourceId], references: [id])
+  goals     Goal[]
+
+  @@unique([cycleId, indicatorId, sourceId])
+  @@map("gaps")
+}
+
+
+// ==================== استيراد معلَّق باعتماد يدوي ====================
+// نمط "منطقة انتظار قبل الترحيل": القيم المستوردة لا تُحدِّث بيانات
+// المدرسة الفعلية (SelfEvaluationResult/ExternalEvaluationResult) إلا
+// بعد اعتماد كل صف يدويًا — لا ترحيل تلقائي صامت للبيانات.
+
+model ImportBatch {
+  id         String    @id @default(uuid())
+  schoolId   String    @map("school_id")
+  cycleId    String    @map("cycle_id")
+  sourceId   String    @map("source_id")
+  fileName   String?   @map("file_name")
+  status     String @default("pending")
+  uploadedBy String?   @map("uploaded_by")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  school  School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  cycle   Cycle              @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  source  AssessmentSource   @relation(fields: [sourceId], references: [id])
+  entries ImportBatchEntry[]
+
+  @@map("import_batches")
+}
+
+model ImportBatchEntry {
+  id             String   @id @default(uuid())
+  importBatchId  String   @map("import_batch_id")
+  schoolId       String   @map("school_id")
+  indicatorId    String   @map("indicator_id")
+  reportedScore  Float?   @map("reported_score")
+  reportedNotes  String?  @map("reported_notes")
+  approved       Boolean  @default(false)
+  approvedBy     String?  @map("approved_by")
+  approvedAt     DateTime? @map("approved_at")
+
+  importBatch ImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+  school      School      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  indicator   Indicator   @relation(fields: [indicatorId], references: [id])
+
+  @@unique([importBatchId, indicatorId])
+  @@map("import_batch_entries")
+}
+
+// ==================== D. التخطيط والتنفيذ ====================
+
+model ImprovementPlan {
+  id          String     @id @default(uuid())
+  cycleId     String     @unique @map("cycle_id")
+  schoolId    String     @map("school_id")
+  name        String
+  description String?
+  startDate   DateTime?  @map("start_date")
+  endDate     DateTime?  @map("end_date")
+  status      String @default("draft")
+  approvedBy  String?    @map("approved_by")
+  approvedAt  DateTime?  @map("approved_at")
+  externalSupportProviderName String? @map("external_support_provider_name")
+  realityAnalysisId String @map("reality_analysis_id")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  cycle    Cycle  @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  school   School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  approver User?  @relation("PlanApprover", fields: [approvedBy], references: [id])
+  realityAnalysis RealityAnalysis @relation(fields: [realityAnalysisId], references: [id])
+  goals    Goal[]
+  risks    Risk[]
+
+  @@map("improvement_plans")
+}
+
+model Goal {
+  id           String     @id @default(uuid())
+  planId       String     @map("plan_id")
+  schoolId     String     @map("school_id")
+  sourceGapId  String?    @map("source_gap_id")
+  title        String
+  description  String?
+  dueDate      DateTime?  @map("due_date")
+  priority     String @default("medium")
+  status       String @default("not_started")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  plan       ImprovementPlan  @relation(fields: [planId], references: [id], onDelete: Cascade)
+  school     School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  sourceGap  Gap?             @relation(fields: [sourceGapId], references: [id])
+  indicators GoalIndicator[]
+  kpis       Kpi[]
+  actions    Action[]
+
+  @@map("goals")
+}
+
+model GoalIndicator {
+  goalId      String @map("goal_id")
+  indicatorId String @map("indicator_id")
+
+  goal      Goal      @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  indicator Indicator @relation(fields: [indicatorId], references: [id])
+
+  @@id([goalId, indicatorId])
+  @@map("goal_indicators")
+}
+
+model Kpi {
+  id             String    @id @default(uuid())
+  goalId         String    @map("goal_id")
+  schoolId       String    @map("school_id")
+  name           String
+  unit           String?
+  currentValue   Float?  @map("current_value")
+  targetValue    Float   @map("target_value")
+  lastUpdatedAt  DateTime? @map("last_updated_at")
+  status         String @default("active")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  goal   Goal   @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@map("kpis")
+}
+
+model Team {
+  id          String     @id @default(uuid())
+  schoolId    String     @map("school_id")
+  name        String
+  description String?
+  type        String?
+  status      String @default("active")
+  formedAt    DateTime   @default(now()) @map("formed_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  school      School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  memberships TeamMembership[]
+  actions     Action[]
+  meetings    Meeting[]
+  initiatives Initiative[]
+
+  @@map("teams")
+}
+
+model Action {
+  id               String        @id @default(uuid())
+  goalId           String        @map("goal_id")
+  schoolId         String        @map("school_id")
+  teamId           String?       @map("team_id")
+  title            String
+  description      String?
+  plannedStart     DateTime?     @map("planned_start")
+  plannedEnd       DateTime?     @map("planned_end")
+  actualStart      DateTime?     @map("actual_start")
+  actualEnd        DateTime?     @map("actual_end")
+  priority         String @default("medium")
+  status           String  @default("not_started")
+  estimatedBudget  Float?      @map("estimated_budget")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  goal            Goal             @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  school          School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  team            Team?            @relation(fields: [teamId], references: [id])
+  tasks           Task[]
+  evidences       Evidence[]
+  progressUpdates ProgressUpdate[]
+  risks           Risk[]
+  resultingOf     Decision[]
+
+  @@map("actions")
+}
+
+model Task {
+  id          String     @id @default(uuid())
+  actionId    String     @map("action_id")
+  schoolId    String     @map("school_id")
+  title       String
+  description String?
+  assigneeId  String?    @map("assignee_id")
+  dueDate     DateTime?  @map("due_date")
+  priority    String @default("medium")
+  status      String @default("not_started")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  action          Action           @relation(fields: [actionId], references: [id], onDelete: Cascade)
+  school          School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  assignee        User?            @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  evidences       Evidence[]
+  progressUpdates ProgressUpdate[]
+
+  @@map("tasks")
+}
+
+model TeamMembership {
+  id         String   @id @default(uuid())
+  teamId     String   @map("team_id")
+  userId     String   @map("user_id")
+  roleInTeam String @default("member") @map("role_in_team")
+  joinedAt   DateTime @default(now()) @map("joined_at")
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, userId])
+  @@map("team_memberships")
+}
+
+model Meeting {
+  id        String   @id @default(uuid())
+  teamId    String   @map("team_id")
+  schoolId  String   @map("school_id")
+  title     String
+  heldAt    DateTime @map("held_at")
+  location  String?
+  agenda    String?
+  minutes   String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  team      Team       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  school    School     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  decisions Decision[]
+
+  @@map("meetings")
+}
+
+model Decision {
+  id                  String         @id @default(uuid())
+  meetingId           String         @map("meeting_id")
+  schoolId            String         @map("school_id")
+  text                String
+  responsibleUserId   String?        @map("responsible_user_id")
+  dueDate             DateTime?      @map("due_date")
+  status              String @default("proposed")
+  resultingActionId   String?        @map("resulting_action_id")
+  createdAt           DateTime       @default(now()) @map("created_at")
+
+  meeting         Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  school          School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  responsibleUser User?   @relation("DecisionResponsible", fields: [responsibleUserId], references: [id])
+  resultingAction Action? @relation(fields: [resultingActionId], references: [id])
+
+  @@map("decisions")
+}
+
+model Evidence {
+  id               String         @id @default(uuid())
+  schoolId         String         @map("school_id")
+  actionId         String?        @map("action_id")
+  taskId           String?        @map("task_id")
+  title            String
+  fileType         String?        @map("file_type")
+  fileUrl          String         @map("file_url")
+  uploadedBy       String?        @map("uploaded_by")
+  uploadedAt       DateTime       @default(now()) @map("uploaded_at")
+  status           String @default("submitted")
+  rejectionReason  String?        @map("rejection_reason")
+  versionNumber    Int            @default(1) @map("version_number")
+
+  school   School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  action   Action? @relation(fields: [actionId], references: [id], onDelete: Cascade)
+  task     Task?   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploader User?   @relation("EvidenceUploader", fields: [uploadedBy], references: [id])
+
+  @@map("evidences")
+}
+
+model ProgressUpdate {
+  id         String   @id @default(uuid())
+  schoolId   String   @map("school_id")
+  actionId   String?  @map("action_id")
+  taskId     String?  @map("task_id")
+  percentage Float
+  note       String?
+  updatedBy  String?  @map("updated_by")
+  updatedAt  DateTime @default(now()) @map("updated_at")
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  action  Action? @relation(fields: [actionId], references: [id], onDelete: Cascade)
+  task    Task?   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  updater User?   @relation("ProgressUpdater", fields: [updatedBy], references: [id])
+
+  @@map("progress_updates")
+}
+
+model Risk {
+  id              String     @id @default(uuid())
+  planId          String     @map("plan_id")
+  actionId        String?    @map("action_id")
+  schoolId        String     @map("school_id")
+  title           String
+  description     String?
+  likelihood      String
+  impact          String
+  overallSeverity String  @map("overall_severity")
+  mitigationPlan  String?    @map("mitigation_plan")
+  ownerId         String?    @map("owner_id")
+  status          String @default("identified")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  plan   ImprovementPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  action Action?         @relation(fields: [actionId], references: [id])
+  school School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  owner  User?           @relation("RiskOwner", fields: [ownerId], references: [id])
+
+  @@map("risks")
+}
+
+
+// ==================== تحليل واقع المدرسة (SWOT) — إضافة تعتمد على استمارة حقيقية ====================
+
+model RealityAnalysis {
+  id                           String    @id @default(uuid())
+  schoolId                     String    @map("school_id")
+  cycleId                      String    @map("cycle_id")
+  strengths                    String?
+  weaknesses                   String?
+  opportunities                String?
+  threats                      String?
+  weaknessMitigationPlan       String?   @map("weakness_mitigation_plan")
+  externalSupportProviderName  String?   @map("external_support_provider_name")
+  createdAt                    DateTime  @default(now()) @map("created_at")
+  updatedAt                    DateTime  @updatedAt @map("updated_at")
+
+  school     School               @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  cycle      Cycle                @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  priorities ImprovementPriority[]
+  operationalPlans OperationalPlan[]
+  improvementPlans ImprovementPlan[]
+
+  @@map("reality_analyses")
+}
+
+model ImprovementPriority {
+  id                 String        @id @default(uuid())
+  realityAnalysisId  String     @map("reality_analysis_id")
+  schoolId           String     @map("school_id")
+  domainLabel        String        @map("domain_label")
+  priority           String
+  justification      String?
+  createdAt          DateTime      @default(now()) @map("created_at")
+
+  realityAnalysis RealityAnalysis @relation(fields: [realityAnalysisId], references: [id], onDelete: Cascade)
+  school          School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@map("improvement_priorities")
+}
+
+
+// ==================== الخطة التشغيلية (Operational Plan) — وحدة مستقلة تمثّل إجراء ====================
+// "إعداد الخطة التشغيلية" (رمزه س-1-ا1- في الدليل الإجرائي الرسمي)، منفصلة عمدًا
+// عن خطة التحسين (ImprovementPlan) أعلاه لأن الأدلة الرسمية تثبت أنهما عمليتان
+// مختلفتان فعليًا: هذه مملوكة للجنة الإدارية وتحتوي مستويي "المبادرات والبرامج"،
+// بينما خطة التحسين مملوكة للجنة التميز ولا تحتوي هذين المستويين إطلاقًا
+// (راجع: استمارة المدرسة 1 و2 الرسميتان — لا عمود مبادرة/برنامج فيهما).
+
+model OperationalPlan {
+  id          String     @id @default(uuid())
+  schoolId    String     @map("school_id")
+  cycleId     String    @map("cycle_id")
+  realityAnalysisId String @map("reality_analysis_id")
+  name        String
+  status      String  @default("draft")
+  approvedBy  String?    @map("approved_by")
+  approvedAt  DateTime?  @map("approved_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  school     School      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  cycle      Cycle       @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  realityAnalysis RealityAnalysis @relation(fields: [realityAnalysisId], references: [id])
+  keyIssues  KeyIssue[]
+  goals      OperationalGoal[]
+
+  @@map("operational_plans")
+}
+
+model KeyIssue {
+  id                 String   @id @default(uuid())
+  operationalPlanId  String   @map("operational_plan_id")
+  schoolId           String   @map("school_id")
+  title              String
+  description        String?
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  operationalPlan OperationalPlan   @relation(fields: [operationalPlanId], references: [id], onDelete: Cascade)
+  school          School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  goals           OperationalGoal[]
+
+  @@map("key_issues")
+}
+
+model OperationalGoal {
+  id                 String    @id @default(uuid())
+  operationalPlanId  String    @map("operational_plan_id")
+  keyIssueId         String?   @map("key_issue_id")
+  schoolId           String    @map("school_id")
+  title              String
+  description        String?
+  targetDate         DateTime? @map("target_date")
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  operationalPlan OperationalPlan @relation(fields: [operationalPlanId], references: [id], onDelete: Cascade)
+  keyIssue        KeyIssue?       @relation(fields: [keyIssueId], references: [id])
+  school          School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  kpis            OperationalKpi[]
+  initiatives     Initiative[]
+
+  @@map("operational_goals")
+}
+
+model OperationalKpi {
+  id                 String    @id @default(uuid())
+  operationalGoalId  String    @map("operational_goal_id")
+  schoolId           String    @map("school_id")
+  name               String
+  unit               String?
+  currentValue       Float?    @map("current_value")
+  targetValue        Float     @map("target_value")
+  status             String @default("active")
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  operationalGoal OperationalGoal @relation(fields: [operationalGoalId], references: [id], onDelete: Cascade)
+  school          School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@map("operational_kpis")
+}
+
+/// يمثّل "المبادرة" أو "البرنامج" معًا (نفس النموذج الرسمي "نموذج المبادرات والبرامج التشغيلية" يجمعهما)
+model Initiative {
+  id                 String    @id @default(uuid())
+  operationalGoalId  String    @map("operational_goal_id")
+  schoolId           String    @map("school_id")
+  type               String    @default("مبادرة") @map("type")
+  title              String
+  description        String?
+  estimatedBudget    Float?    @map("estimated_budget")
+  ownerTeamId        String?   @map("owner_team_id")
+  status             String  @default("draft")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  operationalGoal OperationalGoal @relation(fields: [operationalGoalId], references: [id], onDelete: Cascade)
+  school          School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  ownerTeam       Team?           @relation(fields: [ownerTeamId], references: [id])
+
+  @@map("initiatives")
+}
+
+// ==================== E. الحوكمة والمخرجات ====================
+
+model AuditLog {
+  id           String      @id @default(uuid())
+  entityType   String      @map("entity_type")
+  entityId     String      @map("entity_id")
+  action       String
+  beforeValue  String?       @map("before_value")
+  afterValue   String?       @map("after_value")
+  performedBy  String?     @map("performed_by")
+  performedAt  DateTime    @default(now()) @map("performed_at")
+  schoolId     String?     @map("school_id")
+
+  performer User? @relation("AuditPerformer", fields: [performedBy], references: [id])
+
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+model ApprovalRecord {
+  id         String         @id @default(uuid())
+  entityType String         @map("entity_type")
+  entityId   String         @map("entity_id")
+  stage      String?
+  status     String @default("pending")
+  approverId String?        @map("approver_id")
+  decidedAt  DateTime?      @map("decided_at")
+  notes      String?
+  schoolId   String?        @map("school_id")
+  createdAt  DateTime       @default(now()) @map("created_at")
+
+  approver User? @relation("Approver", fields: [approverId], references: [id])
+
+  @@index([entityType, entityId])
+  @@map("approval_records")
+}
+
+model ComprehensiveReport {
+  id           String   @id @default(uuid())
+  cycleId      String   @map("cycle_id")
+  schoolId     String   @map("school_id")
+  templateId   String?  @map("template_id")
+  generatedAt  DateTime @default(now()) @map("generated_at")
+  generatedBy  String?  @map("generated_by")
+  dataSnapshot String     @map("data_snapshot")
+
+  cycle     Cycle     @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  school    School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  template  Template? @relation(fields: [templateId], references: [id])
+  generator User?     @relation("ReportGenerator", fields: [generatedBy], references: [id])
+
+  @@map("comprehensive_reports")
+}
+
+model Notification {
+  id             String   @id @default(uuid())
+  targetUserId   String   @map("target_user_id")
+  message        String
+  type           String
+  entityType     String?  @map("entity_type")
+  entityId       String?  @map("entity_id")
+  isRead         Boolean  @default(false) @map("is_read")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  targetUser User @relation(fields: [targetUserId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+// ==================== F. طبقة المعرفة ====================
+
+model BestPractice {
+  id             String        @id @default(uuid())
+  title          String
+  description    String?
+  sourceSchoolId String?       @map("source_school_id")
+  status         String @default("under_review")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  sourceSchool School?                 @relation(fields: [sourceSchoolId], references: [id])
+  indicators   BestPracticeIndicator[]
+
+  @@map("best_practices")
+}
+
+model BestPracticeIndicator {
+  bestPracticeId String @map("best_practice_id")
+  indicatorId    String @map("indicator_id")
+
+  bestPractice BestPractice @relation(fields: [bestPracticeId], references: [id], onDelete: Cascade)
+  indicator    Indicator    @relation(fields: [indicatorId], references: [id])
+
+  @@id([bestPracticeId, indicatorId])
+  @@map("best_practice_indicators")
+}
+
+model SuccessStory {
+  id             String        @id @default(uuid())
+  title          String
+  summary        String?
+  sourceSchoolId String?       @map("source_school_id")
+  anonymize      Boolean       @default(false)
+  status         String @default("under_review")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  sourceSchool School?                 @relation(fields: [sourceSchoolId], references: [id])
+  indicators   SuccessStoryIndicator[]
+
+  @@map("success_stories")
+}
+
+model SuccessStoryIndicator {
+  successStoryId String @map("success_story_id")
+  indicatorId    String @map("indicator_id")
+
+  successStory SuccessStory @relation(fields: [successStoryId], references: [id], onDelete: Cascade)
+  indicator    Indicator    @relation(fields: [indicatorId], references: [id])
+
+  @@id([successStoryId, indicatorId])
+  @@map("success_story_indicators")
+}
+
+model EvidenceLibraryItem {
+  id            String   @id @default(uuid())
+  title         String
+  description   String?
+  referenceType String?  @map("reference_type")
+  fileUrl       String?  @map("file_url")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  indicators EvidenceLibraryItemIndicator[]
+
+  @@map("evidence_library_items")
+}
+
+model EvidenceLibraryItemIndicator {
+  evidenceLibraryItemId String @map("evidence_library_item_id")
+  indicatorId           String @map("indicator_id")
+
+  item      EvidenceLibraryItem @relation(fields: [evidenceLibraryItemId], references: [id], onDelete: Cascade)
+  indicator Indicator           @relation(fields: [indicatorId], references: [id])
+
+  @@id([evidenceLibraryItemId, indicatorId])
+  @@map("evidence_library_item_indicators")
+}
+
+model Guideline {
+  id               String   @id @default(uuid())
+  title            String
+  issuingAuthority String?  @map("issuing_authority")
+  type             String?
+  fileUrl          String?  @map("file_url")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  links GuidelineLink[]
+
+  @@map("guidelines")
+}
+
+model GuidelineLink {
+  id          String  @id @default(uuid())
+  guidelineId String  @map("guideline_id")
+  domainId    String? @map("domain_id")
+  standardId  String? @map("standard_id")
+  indicatorId String? @map("indicator_id")
+
+  guideline Guideline  @relation(fields: [guidelineId], references: [id], onDelete: Cascade)
+  domain    Domain?    @relation(fields: [domainId], references: [id])
+  standard  Standard?  @relation(fields: [standardId], references: [id])
+  indicator Indicator? @relation(fields: [indicatorId], references: [id])
+
+  @@map("guideline_links")
+}
